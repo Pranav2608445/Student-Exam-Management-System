@@ -69,3 +69,35 @@ input:focus { outline: 3px solid rgba(37,99,235,.14); border-color: var(--blue);
     .auth-card { padding: 28px 22px; }
     .container { margin-top: 34px; }
 }
+
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.topbar-right form { margin: 0; }
+.role-label { color: var(--muted); font-size: 13px; font-weight: 700; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 28px 0; }
+.stat-card { background: white; border: 1px solid var(--line); border-radius: 13px; padding: 19px; }
+.stat-card span { display: block; color: var(--muted); font-size: 13px; }
+.stat-card strong { display: block; margin-top: 8px; color: var(--navy); font-size: 28px; }
+.admin-section { background: white; border: 1px solid var(--line); border-radius: 15px; padding: 24px; margin: 20px 0; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.section-heading h2 { margin: 4px 0 0; font-size: 22px; }
+.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 13px; align-items: end; padding: 18px; background: #f8faff; border: 1px solid #edf1f7; border-radius: 12px; margin-bottom: 20px; }
+.field { display: grid; gap: 7px; }
+.field input, .field select { min-width: 0; width: 100%; border: 1px solid #d0d5dd; border-radius: 8px; padding: 10px 11px; color: var(--ink); background: white; font: inherit; font-size: 13px; }
+.form-action { min-height: 40px; white-space: nowrap; }
+.table-wrap { width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 12px 11px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+td { color: #344054; }
+td form { margin: 0; }
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+.button.small { padding: 7px 10px; font-size: 12px; }
+.button.danger { background: #fff1f0; color: var(--danger); border: 1px solid #fecdca; }
+.status { display: inline-block; background: #eff8ff; color: #175cd3; border-radius: 20px; padding: 4px 9px; font-size: 11px; font-weight: 800; }
+.notice { border-radius: 9px; margin: 18px 0; padding: 12px 14px; font-size: 14px; }
+.notice.success { color: var(--success); background: #ecfdf3; }
+.notice.error { color: var(--danger); background: #fef3f2; }
+@media (max-width: 760px) {
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-section { padding: 17px; }
+}
