@@ -18,7 +18,7 @@
         <div class="alert error"><%= org.springframework.web.util.HtmlUtils.htmlEscape((String) request.getAttribute("error")) %></div>
     <% } %>
 
-    <form method="post" action="${pageContext.request.contextPath}/login" class="form-stack">
+    <form method="post" action="${pageContext.request.contextPath}/login" class="form-stack"><jsp:include page="/WEB-INF/views/csrf.jsp" />
         <label for="username">Username</label>
         <input id="username" name="username" type="text" autocomplete="username" required maxlength="80">
         <label for="password">Password</label>
