@@ -105,6 +105,17 @@
         <c:if test="${empty exams}"><tr><td colspan="7" class="empty">No examinations scheduled yet.</td></tr></c:if>
         </tbody></table></div>
     </section>
+
+    <section class="admin-section">
+        <p class="eyebrow">RESULT MANAGEMENT</p><h2>Review and publish results</h2>
+        <div class="table-wrap"><table><thead><tr><th>Student</th><th>Roll number</th><th>Examination</th><th>Subject</th><th>Marks</th><th>Percentage</th><th>Grade</th><th>Status</th><th></th></tr></thead><tbody>
+        <c:forEach var="result" items="${results}">
+            <tr><td><c:out value="${result.student_name}"/></td><td><c:out value="${result.roll_number}"/></td><td><c:out value="${result.exam_name}"/></td><td><c:out value="${result.subject_name}"/></td><td><c:out value="${result.obtained_marks}"/> / <c:out value="${result.total_marks}"/></td><td><c:out value="${result.percentage}"/>%</td><td><c:out value="${result.grade}"/></td><td><span class="status"><c:out value="${result.publication_status}"/></span></td><td><c:if test="${result.publication_status eq 'DRAFT'}"><form method="post" action="${pageContext.request.contextPath}/admin/results/publish" onsubmit="return confirm('Publish this result to the student?');"><input type="hidden" name="id" value="<c:out value='${result.id}'/>"><button class="button primary small" type="submit">Publish</button></form></c:if></td></tr>
+        </c:forEach>
+        <c:if test="${empty results}"><tr><td colspan="9" class="empty">No examination results have been submitted yet.</td></tr></c:if>
+        </tbody></table></div>
+    </section>
+
 </main>
 </body>
 </html>
