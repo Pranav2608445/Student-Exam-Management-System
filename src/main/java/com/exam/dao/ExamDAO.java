@@ -496,8 +496,10 @@ public class ExamDAO {
                             if (existing.next()) {
                                 if (!"IN_PROGRESS".equals(existing.getString("status"))) return null;
                                 LocalDateTime startedAt = existing.getTimestamp("started_at").toLocalDateTime();
+                                LocalDateTime deadline = startedAt.plusMinutes(duration);
+                                if (end.isBefore(deadline)) deadline = end;
                                 return new AttemptInfo(existing.getLong("id"), examId, startedAt,
-                                        startedAt.plusMinutes(duration), duration);
+                                        deadline, duration);
                             }
                         }
                     }
@@ -514,8 +516,7 @@ public class ExamDAO {
                         insert.executeUpdate();
                         try (ResultSet keys = insert.getGeneratedKeys()) {
                             if (!keys.next()) throw new SQLException("Could not create examination attempt.");
-                            return new AttemptInfo(keys.getLong(1), examId, now,
-                                    now.plusMinutes(duration), duration);
+                            return new AttemptInfo(keys.getLong(1), examId, now, end, duration);
                         }
                     }
                 }
@@ -526,7 +527,7 @@ public class ExamDAO {
 
     public AttemptInfo findActiveAttempt(long userId, long examId) throws SQLException {
         String sql = """
-                SELECT a.id, a.started_at, e.duration_minutes
+                SELECT a.id, a.started_at, e.duration_minutes, e.exam_date
                 FROM exam_attempts a
                 JOIN students st ON st.id = a.student_id
                 JOIN exams e ON e.id = a.exam_id
@@ -539,9 +540,12 @@ public class ExamDAO {
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) return null;
                 LocalDateTime started = result.getTimestamp("started_at").toLocalDateTime();
+                LocalDateTime scheduledEnd = result.getTimestamp("exam_date").toLocalDateTime()
+                        .plusMinutes(result.getInt("duration_minutes"));
                 int duration = result.getInt("duration_minutes");
-                return new AttemptInfo(result.getLong("id"), examId, started,
-                        started.plusMinutes(duration), duration);
+                LocalDateTime deadline = started.plusMinutes(duration);
+                if (scheduledEnd.isBefore(deadline)) deadline = scheduledEnd;
+                return new AttemptInfo(result.getLong("id"), examId, started, deadline, duration);
             }
         }
     }
@@ -558,7 +562,8 @@ public class ExamDAO {
             throws SQLException {
         String studentSql = "SELECT id FROM students WHERE user_id = ?";
         String attemptSql = """
-                SELECT a.id, a.started_at, a.status, e.duration_minutes, e.total_marks
+                SELECT a.id, a.started_at, a.status, e.exam_date,
+                       e.duration_minutes, e.total_marks
                 FROM exam_attempts a JOIN exams e ON e.id = a.exam_id
                 WHERE a.student_id = ? AND a.exam_id = ?
                 """;
@@ -583,6 +588,7 @@ public class ExamDAO {
                 LocalDateTime startedAt;
                 int duration;
                 int totalMarks;
+                LocalDateTime scheduledEnd;
                 try (PreparedStatement attempt = connection.prepareStatement(attemptSql)) {
                     attempt.setLong(1, studentId);
                     attempt.setLong(2, examId);
@@ -592,12 +598,16 @@ public class ExamDAO {
                         }
                         startedAt = result.getTimestamp("started_at").toLocalDateTime();
                         duration = result.getInt("duration_minutes");
+                        scheduledEnd = result.getTimestamp("exam_date").toLocalDateTime()
+                                .plusMinutes(duration);
                         totalMarks = result.getInt("total_marks");
                     }
                 }
 
                 // Server time is authoritative. Submissions arriving after the time limit are blank.
-                boolean expired = LocalDateTime.now().isAfter(startedAt.plusMinutes(duration));
+                LocalDateTime deadline = startedAt.plusMinutes(duration);
+                if (scheduledEnd.isBefore(deadline)) deadline = scheduledEnd;
+                boolean expired = LocalDateTime.now().isAfter(deadline);
                 try (PreparedStatement questions = connection.prepareStatement(questionSql);
                      PreparedStatement save = connection.prepareStatement(saveSql)) {
                     questions.setLong(1, examId);
