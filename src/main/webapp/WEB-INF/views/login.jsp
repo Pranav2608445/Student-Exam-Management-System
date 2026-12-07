@@ -25,7 +25,7 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button class="button primary" type="submit">Sign in</button>
     </form>
-    <p class="footnote">Contact your administrator if you need an account.</p>
+    <p class="footnote">First time using ExamTrack? <a href="${pageContext.request.contextPath}/setup">Create the first administrator</a>.</p>
 </main>
 </body>
 </html>
