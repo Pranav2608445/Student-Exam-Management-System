@@ -1,6 +1,7 @@
 package com.exam.controller;
 
 import com.exam.dao.ExamDAO;
+import com.exam.dao.ExamDAO.AttemptInfo;
 import com.exam.dao.ExamDAO.LoginRecord;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
@@ -15,6 +16,8 @@ import javax.servlet.http.HttpSession;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.Map;
 
 @Controller
 public class ExamController {
@@ -101,15 +104,14 @@ public class ExamController {
 
     @GetMapping("/admin")
     public String admin(HttpSession session, Model model) {
-        if (!hasRole(session, "ADMIN")) {
-            return "redirect:/login";
-        }
+        if (!hasRole(session, "ADMIN")) return "redirect:/login";
         try {
             model.addAttribute("students", examDAO.listStudents());
             model.addAttribute("faculty", examDAO.listFaculty());
             model.addAttribute("subjects", examDAO.listSubjects());
             model.addAttribute("exams", examDAO.listExams());
             model.addAttribute("facultyOptions", examDAO.listFacultyOptions());
+            model.addAttribute("results", examDAO.listResultsForAdmin());
             model.addAttribute("studentCount", examDAO.count("students"));
             model.addAttribute("facultyCount", examDAO.count("faculty"));
             model.addAttribute("subjectCount", examDAO.count("subjects"));
@@ -261,14 +263,127 @@ public class ExamController {
         return "redirect:/admin";
     }
 
+    @PostMapping("/admin/results/publish")
+    public String publishResult(@RequestParam long id, HttpSession session,
+                                RedirectAttributes redirect) {
+        if (!hasRole(session, "ADMIN")) return "redirect:/login";
+        try {
+            examDAO.publishResult(id);
+            redirect.addFlashAttribute("success", "Result published.");
+        } catch (SQLException exception) {
+            redirect.addFlashAttribute("error", "Could not publish result.");
+        }
+        return "redirect:/admin";
+    }
+
     @GetMapping("/faculty")
-    public String faculty(HttpSession session) {
-        return hasRole(session, "FACULTY") ? "faculty" : "redirect:/login";
+    public String faculty(HttpSession session, Model model) {
+        if (!hasRole(session, "FACULTY")) return "redirect:/login";
+        try {
+            long userId = getUserId(session);
+            model.addAttribute("subjects", examDAO.listFacultySubjects(userId));
+            model.addAttribute("exams", examDAO.listFacultyExams(userId));
+        } catch (SQLException exception) {
+            model.addAttribute("error", "Unable to load faculty data. Check the database connection.");
+        }
+        return "faculty";
+    }
+
+    @PostMapping("/faculty/questions")
+    public String addQuestion(@RequestParam long examId,
+                              @RequestParam String questionText,
+                              @RequestParam String optionA,
+                              @RequestParam String optionB,
+                              @RequestParam String optionC,
+                              @RequestParam String optionD,
+                              @RequestParam String correctAnswer,
+                              @RequestParam int marks,
+                              HttpSession session,
+                              RedirectAttributes redirect) {
+        if (!hasRole(session, "FACULTY")) return "redirect:/login";
+        if (!correctAnswer.matches("[ABCD]") || questionText.isBlank()
+                || optionA.isBlank() || optionB.isBlank() || optionC.isBlank() || optionD.isBlank()) {
+            redirect.addFlashAttribute("error", "Complete the question and all four options.");
+            return "redirect:/faculty";
+        }
+        try {
+            examDAO.createQuestion(getUserId(session), examId, questionText.trim(),
+                    optionA.trim(), optionB.trim(), optionC.trim(), optionD.trim(),
+                    correctAnswer, marks);
+            redirect.addFlashAttribute("success", "Question added to the examination.");
+        } catch (SQLException exception) {
+            redirect.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/faculty";
     }
 
     @GetMapping("/student")
-    public String student(HttpSession session) {
-        return hasRole(session, "STUDENT") ? "student" : "redirect:/login";
+    public String student(HttpSession session, Model model) {
+        if (!hasRole(session, "STUDENT")) return "redirect:/login";
+        try {
+            long userId = getUserId(session);
+            model.addAttribute("exams", examDAO.listStudentExams(userId));
+            model.addAttribute("results", examDAO.listStudentResults(userId));
+        } catch (SQLException exception) {
+            model.addAttribute("error", "Unable to load student data. Check the database connection.");
+        }
+        return "student";
+    }
+
+    @PostMapping("/student/exam/start")
+    public String startExam(@RequestParam long examId, HttpSession session,
+                            RedirectAttributes redirect) {
+        if (!hasRole(session, "STUDENT")) return "redirect:/login";
+        try {
+            AttemptInfo attempt = examDAO.startOrResumeExam(getUserId(session), examId);
+            if (attempt == null) {
+                redirect.addFlashAttribute("error", "This examination is not currently available or has already been submitted.");
+                return "redirect:/student";
+            }
+            return "redirect:/student/exam?examId=" + examId;
+        } catch (SQLException exception) {
+            redirect.addFlashAttribute("error", "Unable to start examination.");
+            return "redirect:/student";
+        }
+    }
+
+    @GetMapping("/student/exam")
+    public String takeExam(@RequestParam long examId, HttpSession session, Model model) {
+        if (!hasRole(session, "STUDENT")) return "redirect:/login";
+        try {
+            AttemptInfo attempt = examDAO.findActiveAttempt(getUserId(session), examId);
+            if (attempt == null) return "redirect:/student";
+            model.addAttribute("examId", examId);
+            model.addAttribute("deadline", attempt.deadline().toString());
+            model.addAttribute("questions", examDAO.listExamQuestions(examId));
+            return "take-exam";
+        } catch (SQLException exception) {
+            model.addAttribute("error", "Unable to load the examination.");
+            return "student";
+        }
+    }
+
+    @PostMapping("/student/exam/submit")
+    public String submitExam(@RequestParam long examId, HttpServletRequest request,
+                             HttpSession session, RedirectAttributes redirect) {
+        if (!hasRole(session, "STUDENT")) return "redirect:/login";
+        Map<Long, String> answers = new HashMap<>();
+        request.getParameterMap().forEach((key, values) -> {
+            if (key.startsWith("answer_") && values != null && values.length > 0) {
+                try {
+                    answers.put(Long.parseLong(key.substring("answer_".length())), values[0]);
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed question IDs; the DAO accepts only IDs belonging to this exam.
+                }
+            }
+        });
+        try {
+            examDAO.submitMcqAnswers(getUserId(session), examId, answers);
+            redirect.addFlashAttribute("success", "Examination submitted. Your result will be visible after the admin publishes it.");
+        } catch (SQLException exception) {
+            redirect.addFlashAttribute("error", "Unable to submit examination. " + exception.getMessage());
+        }
+        return "redirect:/student";
     }
 
     @PostMapping("/logout")
@@ -281,6 +396,10 @@ public class ExamController {
     private boolean validNewAccount(String username, String password) {
         return username != null && username.trim().matches("[A-Za-z0-9._-]{4,80}")
                 && password != null && password.length() >= 8;
+    }
+
+    private long getUserId(HttpSession session) {
+        return ((Number) session.getAttribute("userId")).longValue();
     }
 
     private void startSession(HttpServletRequest request, long userId,
