@@ -436,7 +436,7 @@ public class ExamDAO {
                        e.total_marks, e.status, s.subject_name,
                        a.status AS attempt_status
                 FROM students st
-                JOIN exams e ON e.id IS NOT NULL
+                CROSS JOIN exams e
                 JOIN subjects s ON s.id = e.subject_id
                 LEFT JOIN exam_attempts a ON a.exam_id = e.id AND a.student_id = st.id
                 WHERE st.user_id = ? AND e.status IN ('SCHEDULED', 'COMPLETED', 'PUBLISHED')
@@ -519,6 +519,29 @@ public class ExamDAO {
                         }
                     }
                 }
+            }
+        }
+    }
+
+
+    public AttemptInfo findActiveAttempt(long userId, long examId) throws SQLException {
+        String sql = """
+                SELECT a.id, a.started_at, e.duration_minutes
+                FROM exam_attempts a
+                JOIN students st ON st.id = a.student_id
+                JOIN exams e ON e.id = a.exam_id
+                WHERE st.user_id = ? AND a.exam_id = ? AND a.status = 'IN_PROGRESS'
+                """;
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, userId);
+            statement.setLong(2, examId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) return null;
+                LocalDateTime started = result.getTimestamp("started_at").toLocalDateTime();
+                int duration = result.getInt("duration_minutes");
+                return new AttemptInfo(result.getLong("id"), examId, started,
+                        started.plusMinutes(duration), duration);
             }
         }
     }
