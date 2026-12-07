@@ -78,9 +78,16 @@ Copy the WAR into Tomcat 9's `webapps` directory, start Tomcat, then open:
 http://localhost:8080/StudentExamManagement/
 ```
 
-## Initial account setup
+## Initial administrator setup
 
-The login page checks BCrypt hashes stored in `users.password_hash`. The schema intentionally does not contain a default account yet. An initial admin creation/setup flow will be added with the account-management module. Do not store a plain-text password in the database.
+1. Start MySQL and run `database.sql`.
+2. Configure the database environment variables.
+3. Build and deploy the WAR to Tomcat 9.
+4. Open `http://localhost:8080/StudentExamManagement/setup`.
+5. Create the first administrator account with a username and password of at least 8 characters.
+6. You will be signed in and redirected to the Admin dashboard.
+
+The setup page is available only while the `users` table is empty. Passwords are stored as BCrypt hashes; the application never stores a plain-text password. After the first account is created, the setup page redirects to the login screen.
 
 ## Project structure
 
