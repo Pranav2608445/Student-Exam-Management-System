@@ -26,6 +26,66 @@ public class ExamController {
         return "login";
     }
 
+    /**
+     * First-run setup is available only while there are no user accounts.
+     * The password is immediately stored as a BCrypt hash.
+     */
+    @GetMapping("/setup")
+    public String setupPage(Model model) {
+        try {
+            if (examDAO.hasAnyUsers()) {
+                return "redirect:/login";
+            }
+            return "setup";
+        } catch (SQLException exception) {
+            model.addAttribute("error", "Unable to connect to the database. Check MySQL settings.");
+            return "setup";
+        }
+    }
+
+    @PostMapping("/setup")
+    public String setupAdmin(@RequestParam String username,
+                             @RequestParam String password,
+                             @RequestParam String confirmPassword,
+                             HttpServletRequest request,
+                             Model model) {
+        String cleanUsername = username == null ? "" : username.trim();
+        if (!cleanUsername.matches("[A-Za-z0-9._-]{4,80}")) {
+            model.addAttribute("error", "Username must be 4-80 characters and use letters, numbers, dots, underscores or hyphens.");
+            return "setup";
+        }
+        if (password == null || password.length() < 8) {
+            model.addAttribute("error", "Password must contain at least 8 characters.");
+            return "setup";
+        }
+        if (!password.equals(confirmPassword)) {
+            model.addAttribute("error", "Passwords do not match.");
+            return "setup";
+        }
+
+        try {
+            Long userId = examDAO.createFirstAdmin(cleanUsername, passwordEncoder.encode(password));
+            if (userId == null) {
+                model.addAttribute("error", "An account already exists. Please sign in.");
+                return "setup";
+            }
+
+            HttpSession oldSession = request.getSession(false);
+            if (oldSession != null) {
+                oldSession.invalidate();
+            }
+            HttpSession session = request.getSession(true);
+            session.setAttribute("userId", userId);
+            session.setAttribute("username", cleanUsername);
+            session.setAttribute("role", "ADMIN");
+            session.setMaxInactiveInterval(30 * 60);
+            return "redirect:/admin";
+        } catch (SQLException exception) {
+            model.addAttribute("error", "Unable to create the administrator. Check database settings and try again.");
+            return "setup";
+        }
+    }
+
     @PostMapping("/login")
     public String login(@RequestParam String username,
                         @RequestParam String password,
