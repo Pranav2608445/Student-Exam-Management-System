@@ -19,11 +19,16 @@ A simple Java web application for managing students, faculty, subjects, examinat
 - Spring MVC configuration using Java configuration and Servlet 4.0.
 - JDBC connection helper.
 - Initial MySQL schema for users, students, faculty, subjects, exams, questions, exam attempts, answers and results.
-- Role-based login routing for Admin, Faculty and Student.
-- BCrypt password verification.
-- Starter dashboards and responsive styling.
+- First-run administrator setup; passwords are stored as BCrypt hashes.
+- Session-based authentication and role-restricted Admin, Faculty and Student routes.
+- Session-based CSRF validation on POST forms.
+- Admin: create and remove student/faculty accounts, add subjects, assign faculty, schedule exams and publish results.
+- Faculty: view assigned subjects and examinations; add MCQ questions to assigned exams.
+- Student: view scheduled exams, start/resume a timed MCQ attempt, submit answers and view published results.
+- Server-side examination deadlines and automatic MCQ scoring.
+- Responsive JSP dashboards and a reusable exam countdown script.
 
-The administration CRUD screens, question management, exam-taking and result workflows are the next implementation tasks.
+The current scope implements objective (MCQ) examinations. Descriptive-answer evaluation, editing existing records, report export and additional analytics can be added as later enhancements.
 
 ## Prerequisites
 
@@ -109,7 +114,8 @@ src/main/webapp/
 
 - Passwords are stored as BCrypt hashes.
 - SQL calls use prepared statements.
-- Role checks are enforced server-side on the initial dashboards.
+- Role checks are enforced server-side for protected dashboard and action routes.
+- POST forms require a session CSRF token.
 - Correct MCQ answers must never be sent to student-facing pages.
 - Exam deadlines must be checked on the server, not only in JavaScript.
 - Configure a strong database password and use HTTPS before deployment.
